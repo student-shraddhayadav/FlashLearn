@@ -1,12 +1,13 @@
 import { useState } from "react";
 import "./App.css";
+import { Link } from "react-router-dom";
 
 function App() 
 {
   const [videoUrl, setVideoUrl] = useState("");
   const [videoId, setVideoId] = useState("");
   const [result, setResult] = useState("");
-
+  const [askError, setAskError] = useState("");
 
   const [summary, setSummary] = useState("");
   const [importantPoints, setImportantPoints] = useState([]);
@@ -119,72 +120,52 @@ function App()
   };
   // Adding QnA
   const askQuestion = async () => {
-
-    if (question.trim() === "") {
-      alert("Please enter a question");
+    if (!question.trim()) {
       return;
     }
   
     if (!videoId) {
-      alert("Please analyze a video first");
+      setAskError("Please analyze a video first.");
       return;
     }
   
     try {
-  
       setAsking(true);
+      setAskError("");
   
-      const currentQuestion = question;
+      const currentQuestion = question.trim();
   
-      const response = await fetch(
-        "http://localhost:5001/ask",
-        {
-          method: "POST",
-  
-          headers: {
-            "Content-Type": "application/json",
-          },
-  
-          body: JSON.stringify({
-            videoId: videoId,
-            question: currentQuestion,
-          }),
-        }
-      );
+      const response = await fetch("http://localhost:5001/ask", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          videoId,
+          question: currentQuestion,
+        }),
+      });
   
       const data = await response.json();
   
       if (!response.ok) {
-        alert(
-          data.message || "Something went wrong"
-        );
-        return;
+        throw new Error(data.message || "Failed to get answer");
       }
   
-      // Add new question and answer   
-      // Keep all previous questions and add the new one at the end.
       setQaHistory((previousHistory) => [
         ...previousHistory,
         {
-          question: currentQuestion,
+          question: data.question || currentQuestion,
           answer: data.answer || "",
         },
       ]);
   
-      // Clear input
       setQuestion("");
-  
     } catch (error) {
-  
-      console.error(
-        "Error asking question:",
-        error
-      );
-  
+      console.error("Error asking question:", error);
+      setAskError(error.message);
     } finally {
-  
       setAsking(false);
-  
     }
   };
   // ==========================================
@@ -200,7 +181,7 @@ function App()
       [questionIndex]: answer,
     });
   };
-
+  
   // ==========================================
   // SUBMIT QUIZ
   // ==========================================
@@ -258,7 +239,7 @@ function App()
       );
     }
   };
-
+  
   // ==========================================
   // UI
   // ==========================================
@@ -272,23 +253,14 @@ function App()
 
       <nav className="navbar">
 
-        <div className="logo">
-          📚 FlashLearn
-        </div>
+        <div className="logo">📚 FlashLearn</div>
 
         <div className="nav-links">
 
-          <a href="#home">
-            Home
-          </a>
-
-          <a href="#features">
-            Features
-          </a>
-
-          <a href="#about">
-            About
-          </a>
+          <a href="#home">Home</a>
+          <a href="#features">Features</a>
+          <a href="#about">About</a>
+          <Link to="/history">History</Link>
 
         </div>
 

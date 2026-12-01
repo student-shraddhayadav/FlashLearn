@@ -210,21 +210,31 @@ ${chunk.text}`;
     })
     .join("\n\n");
 
+  const fallbackAnswer =
+    "I could not find this information in the video.";
+
   const prompt = `
 You are FlashLearn, an educational AI assistant.
 
-Answer the user's question using ONLY the information
-provided in the retrieved transcript chunks.
+Your task is to answer the user's question using ONLY
+the information explicitly available in the retrieved
+transcript chunks.
 
-If the answer cannot be found in the provided chunks,
-say:
+STRICT RULES:
 
-"I could not find this information in the video."
-
-Do not use outside knowledge.
-
-Use simple English.
-Keep the answer clear and beginner-friendly.
+1. Do not use outside knowledge or assumptions.
+2. Do not invent facts or add information that is not
+   supported by the retrieved chunks.
+3. A topic being mentioned is not enough. The chunks
+   must contain information that actually answers the
+   user's question.
+4. If the answer is missing, incomplete, or cannot be
+   determined from the retrieved chunks, respond with
+   exactly:
+   "${fallbackAnswer}"
+5. If the answer is available, explain it in simple,
+   beginner-friendly English.
+6. Stay focused on the user's question.
 
 ========================================
 USER QUESTION
@@ -242,13 +252,13 @@ ${context}
 ANSWER
 ========================================
 
-Answer the question based only on the retrieved chunks.
 `;
 
   const response = await generateWithRetry(prompt);
 
-  return response.text;
+  return response.text.trim();
 }
+
 // -------------------------------------------
 // ANALYZE
 // -------------------------------------------
@@ -805,24 +815,66 @@ app.post("/ask", async (req, res) => {
     console.log(
       "Question embedding created!"
     );
-
+    const TOP_K = 3;
+    const SIMILARITY_THRESHOLD = 0.50;
 
     // ========================================
     // STEP 5: RETRIEVE RELEVANT CHUNKS
     // ========================================
 
-    const relevantChunks =
-      retrieveRelevantChunks(
-        questionEmbedding,
-        video.chunks,
-        3,
-        0.4
-      );
+     // Calculate similarity for every stored chunk
+    const scoredChunks = video.chunks.map((chunk) => {
+    const similarity = cosineSimilarity(
+    questionEmbedding,
+    chunk.embedding
+  );
 
-    console.log(
-      "Relevant chunks:",
-      relevantChunks.length
-    );
+  return {
+    text: chunk.text,
+    similarity: similarity,
+    };
+   });
+ 
+   
+// Sort from highest similarity to lowest
+scoredChunks.sort(
+  (a, b) => b.similarity - a.similarity
+);
+
+// Keep only chunks above the threshold
+const relevantChunks = scoredChunks
+  .filter(
+    (chunk) => chunk.similarity >= SIMILARITY_THRESHOLD
+  )
+  .slice(0, TOP_K);
+
+console.log("Number of relevant chunks:", relevantChunks.length);
+
+console.log("Relevant chunks:", relevantChunks);
+if (relevantChunks.length === 0) {
+  const answer =
+    "This information is not available in the provided video. Please ask a question related to the video content.";
+
+  try {
+    await LearningHistory.create({
+      videoId,
+      videoUrl: video.videoUrl,
+      question,
+      answer,
+    });
+
+    console.log("Learning history saved to MongoDB!");
+  } catch (error) {
+    console.error("Failed to save learning history:", error);
+  }
+
+  return res.json({
+    question,
+    answer,
+    foundInVideo: false,
+    sources: [],
+  });
+}
 
 
     // ========================================
@@ -841,26 +893,24 @@ app.post("/ask", async (req, res) => {
         question: question,
         answer: answer
       });
+      console.log("Learning history saved to MongoDB!");
     }
     catch (error) {
   console.error("Failed to save learning history:", error);
 }
-      console.log("Learning history saved to MongoDB!");
+    
     // ========================================
     // STEP 7: SEND RESPONSE
     // ========================================
 
     res.json({
-
-      question: question,
-
-      answer: answer,
-
+      question,
+      answer,
+      foundInVideo: true,
       sources: relevantChunks.map((chunk) => ({
         text: chunk.text,
-        score: chunk.score,
+        score: chunk.similarity,
       })),
-
     });
 
   } catch (error) {
@@ -881,6 +931,33 @@ app.post("/ask", async (req, res) => {
   }
 
 });
+// q&a persistence
+
+// app.get("/ask/history/:videoId", async (req, res) => {
+//   const { videoId } = req.params;
+
+//   try {
+//     const history = await LearningHistory.find({
+//       videoId,
+//     }).sort({
+//       createdAt: 1,
+//     });
+
+//     res.json({
+//       videoId,
+//       history,
+//     });
+
+//   } catch (error) {
+//     console.error("Q&A HISTORY ERROR:", error);
+
+//     res.status(500).json({
+//       message: "Failed to fetch Q&A history",
+//       error: error.message,
+//     });
+//   }
+// });
+
 app.post("/quiz/submit", async (req, res) => {
   const { videoId, score, totalQuestions } = req.body;
 
@@ -950,6 +1027,85 @@ app.get("/quiz/history/:videoId", async (req, res) => {
     res.status(500).json({
       message: "Failed to fetch quiz history",
       error: error.message,
+    });
+  }
+});
+// Learning history
+app.get("/history", async (req, res) => {
+  try {
+    // Fetch analyzed videos
+    // Exclude chunks because embeddings can make the response very large
+    const videos = await Video.find(
+      {},
+      "videoId videoUrl summary createdAt"
+    ).sort({ createdAt: -1 });
+
+    // Fetch all questions and answers
+    const questions = await LearningHistory.find().sort({
+      createdAt: -1,
+    });
+
+    // Fetch all quiz attempts
+    const quizAttempts = await QuizHistory.find().sort({
+      attemptedAt: -1,
+    });
+
+    // Combine everything video-wise
+    const history = videos.map((video) => {
+      const videoQuestions = questions.filter(
+        (item) => item.videoId === video.videoId
+      );
+
+      const videoQuizAttempts = quizAttempts.filter(
+        (item) => item.videoId === video.videoId
+      );
+
+      return {
+        videoId: video.videoId,
+        videoUrl: video.videoUrl,
+        summary: video.summary,
+        createdAt: video.createdAt,
+        questions: videoQuestions,
+        quizAttempts: videoQuizAttempts,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      history,
+    });
+
+  } catch (error) {
+    console.error("LEARNING HISTORY ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch learning history",
+      error: error.message,
+    });
+  }
+});
+//View learning material
+app.get("/video/:videoId", async (req, res) => {
+  try {
+    const { videoId } = req.params;
+
+    const video = await Video.findOne({ videoId }).select(
+      "videoId videoUrl summary importantPoints explanation notes topics quiz"
+    );
+
+    if (!video) {
+      return res.status(404).json({
+        message: "Video not found",
+      });
+    }
+
+    res.status(200).json(video);
+  } catch (error) {
+    console.error("Error fetching learning material:" , error);
+
+    res.status(500).json({
+      message: "Failed to fetch learning material",
     });
   }
 });

@@ -753,3 +753,166 @@ footer {
   }
 
 }
+/* learning history */
+
+/* LEARNING HISTORY PAGE */
+
+.history-page {
+  min-height: 100vh;
+  padding: 40px 7%;
+  background: #f8f9fc;
+}
+
+.history-header {
+  margin-bottom: 35px;
+}
+
+.history-header h1 {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.history-header p {
+  color: #666;
+}
+
+.history-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 45px;
+}
+
+.history-stat-card {
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+}
+
+.history-stat-card h2 {
+  color: #6c63ff;
+  font-size: 30px;
+}
+
+.history-stat-card p {
+  color: #666;
+}
+
+.history-section-title {
+  margin-bottom: 25px;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(280px, 1fr)
+  );
+  gap: 25px;
+}
+
+.history-card {
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+}
+
+.history-thumbnail {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+
+.history-card-content {
+  padding: 20px;
+}
+
+.history-card-content h3 {
+  margin-bottom: 10px;
+}
+
+.history-date,
+.history-card-stats {
+  color: #777;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.history-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.latest-score {
+  margin: 12px 0;
+}
+
+.history-card-content a {
+  display: inline-block;
+  color: #6c63ff;
+  margin: 12px 0;
+  text-decoration: none;
+}
+
+.history-details-btn {
+  display: block;
+  width: 100%;
+  padding: 11px;
+  border: none;
+  border-radius: 7px;
+  background: #6c63ff;
+  color: white;
+  cursor: pointer;
+}
+
+.history-details {
+  padding: 20px;
+  border-top: 1px solid #eee;
+  overflow-wrap: anywhere;
+}
+
+.history-details h3 {
+  margin: 15px 0 10px;
+}
+
+.history-details hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid #eee;
+}
+
+.history-qa,
+.history-quiz-attempt {
+  padding: 12px;
+  background: #f7f7fb;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.history-qa p {
+  margin: 10px 0;
+}
+
+.history-details small {
+  color: #888;
+}
+
+.empty-history {
+  text-align: center;
+  padding: 60px 20px;
+  background: white;
+  border-radius: 12px;
+}
+
+@media (max-width: 650px) {
+  .history-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .history-page {
+    padding: 25px 5%;
+  }
+}
